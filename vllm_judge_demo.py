@@ -13,8 +13,7 @@ Running this can be a pain, so in order to run have this installed:
 Run through terminal:
     python vllm_judge_demo.py
 
-Needs a GPU with about 24 GB or more for the 7B model in float16.
-Prefix caching is off because its kernel needs an Ampere (A100 or newer) GPU.
+You NEED a V100 or newer GPU with at least 24 GB; it will not run on the cluster's P100 nodes.
 """
 import time
 
