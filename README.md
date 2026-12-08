@@ -52,6 +52,12 @@ pip install torch transformers accelerate bitsandbytes
 `summarize_reviews.ipynb` installs `transformers`, `accelerate` and `bitsandbytes` itself if they are missing (then restart the kernel).
 Run every notebook from the repo root so that `config.py` and `data/` are found.
 
+What you need:
+- A CUDA GPU for summarizing, scoring with the BERT sentiment model, and every Qwen step in `evaluation.ipynb`. `data_processing.ipynb`, the human rating cells and the results cells run on a CPU.
+- Internet access. The Amazon Reviews '23 data, `Qwen/Qwen2.5-7B-Instruct` (several GB, downloaded on first use) and the BERT sentiment model come from Hugging Face. No account or token is used in the code.
+- About 75 MB of disk for `data/` (the saved review samples and results), plus the Hugging Face cache for the models.
+- Time: the complaint judge takes roughly 10 to 20 minutes for about 400 short calls. The other steps depend on your GPU.
+
 # How to run
 
 Run the notebooks in this order. Each one saves its output to `data/` or `eval/`, and reruns skip work that is already saved.
@@ -72,9 +78,22 @@ Run the notebooks in this order. Each one saves its output to `data/` or `eval/`
    - The results, regression and figure cells run without a GPU once the files from steps 1 and 2 are in `data/` and `judgments.parquet` and `complaint_prevalence.parquet` are in `eval/`.
    - Figures are saved to `eval/` as PNG (slides) and PDF (report).
 
+## What you should end up with
+
+After all three notebooks have run, these counts should match:
+- 20 products (10 Electronics, 10 Home and Kitchen).
+- 120 main summaries (20 products x 2 mixes x 3 seeds) in `data/sentiment_100_ratio_live.parquet`, and 144 in `data/summaries_qwen_100_ratio_live.parquet` because it also holds the 24 safety_injected summaries.
+- 14 Amazon summaries scored in `data/amazon_sentiment.parquet`.
+- 61 complaints in `eval/complaints_final.csv`.
+- 495 judgments in `eval/judgments.parquet`: 183 no_bad, 183 real_ratio, 42 Amazon and 87 safety_injected.
+- 180 real_ratio rows in `eval/complaint_prevalence.parquet` (the 61st complaint, added after the first prevalence run, has no rows, so those 3 pairs drop out of the regression).
+
+Because decoding is greedy and the seeds are fixed, rerunning should give the same results, up to small differences from GPU and library versions.
+
 ## Amazon's own summaries
 
 Amazon's "Customers say" summaries were copied by hand in early December 2026 into `data/amazon_summaries.txt`.
+This file is not created by any notebook, so it must exist before the Amazon cell in `summarize_reviews.ipynb` runs.
 Each product starts with a `### ASIN` line, followed by the summary text.
 Products with no summary are marked `NO SUMMARY` or `UNAVAILABLE` and are skipped (14 of the 20 products had one).
 Review counts that Amazon shows after each bullet, such as `(1k)`, are stripped before sentiment scoring.
@@ -145,6 +164,15 @@ It needs a V100 or newer GPU with at least 24 GB (it will not run on the cluster
 pip install "vllm==0.6.3.post1" "transformers==4.46.3" "numpy<2" pandas pyarrow scikit-learn
 python vllm_judge_demo.py
 ```
+
+# Troubleshooting
+
+- `ModuleNotFoundError: config`: start Jupyter from the repo root, where `config.py` is.
+- Restart the kernel after `summarize_reviews.ipynb` installs packages, then run from the top.
+- A 4-bit load fails or `torch.cuda` is unavailable: Qwen needs a CUDA GPU here, there is no CPU fallback.
+- Slow or interrupted download in `data_processing.ipynb`: rerun it. Saved parquet files are reused, so only the missing steps repeat. For the large Electronics review file, point `LOCAL_REVIEW_FILES` at a local copy.
+- Interrupted summaries or judgments: rerun the cell. Rows already saved are skipped.
+- `evaluation.ipynb` sets `USE_FLAX` and `USE_TF` to 0 in its first cell, so TensorFlow and Flax are not loaded.
 
 # Limitations
 
